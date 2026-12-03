@@ -1,0 +1,15 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: docqa-db
+    environment:
+      POSTGRES_DB: docqa
+      POSTGRES_USER: docqa
+      POSTGRES_PASSWORD: docqa123
+    ports:
+      - "5432:5432"
+    volumes:
+      - docqa-data:/var/lib/postgresql/data
+
+volumes:
+  docqa-data:
