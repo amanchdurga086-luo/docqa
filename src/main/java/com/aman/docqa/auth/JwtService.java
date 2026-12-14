@@ -54,4 +54,8 @@ public class JwtService {
             throw new IllegalStateException("Unable to sign JWT.", exception);
         }
     }
+
+    public long getExpiryMinutes() {
+        return expiryMinutes;
+    }
 }
