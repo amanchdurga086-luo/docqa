@@ -2,6 +2,8 @@ package com.aman.docqa.common.error;
 
 import com.aman.docqa.auth.EmailAlreadyExistsException;
 import com.aman.docqa.auth.InvalidCredentialsException;
+import com.aman.docqa.document.DocumentUploadValidationError;
+import com.aman.docqa.document.DocumentUploadValidationException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -12,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -84,6 +87,50 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.UNAUTHORIZED, problemDetail);
     }
 
+    @ExceptionHandler(DocumentUploadValidationException.class)
+    public ResponseEntity<ProblemDetail> handleDocumentUploadValidation(
+            DocumentUploadValidationException exception,
+            HttpServletRequest request) {
+        return switch (exception.getError()) {
+            case FILE_MISSING -> problemResponse(
+                    HttpStatus.BAD_REQUEST, "FILE_MISSING", "File missing", "A PDF file is required.", request);
+            case UNSUPPORTED_FILE_TYPE -> problemResponse(
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "UNSUPPORTED_FILE_TYPE",
+                    "Unsupported file type",
+                    "Only PDF files are supported.",
+                    request);
+            case FILE_TOO_LARGE -> problemResponse(
+                    HttpStatus.CONTENT_TOO_LARGE,
+                    "FILE_TOO_LARGE",
+                    "File too large",
+                    "The uploaded file exceeds the configured size limit.",
+                    request);
+            case DOCUMENT_LIMIT_REACHED -> problemResponse(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "DOCUMENT_LIMIT_REACHED",
+                    "Document limit reached",
+                    "You have reached the maximum number of documents.",
+                    request);
+            case DUPLICATE_DOCUMENT -> problemResponse(
+                    HttpStatus.CONFLICT,
+                    "DUPLICATE_DOCUMENT",
+                    "Duplicate document",
+                    "This document has already been uploaded.",
+                    request);
+        };
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> handleMaxUploadSizeExceeded(HttpServletRequest request) {
+        return problemResponse(
+                HttpStatus.CONTENT_TOO_LARGE,
+                "FILE_TOO_LARGE",
+                "File too large",
+                "The uploaded file exceeds the configured size limit.",
+                request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception exception, HttpServletRequest request) {
         var problemDetail = problemDetailsFactory.create(
@@ -104,5 +151,14 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(status)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(problemDetail);
+    }
+
+    private ResponseEntity<ProblemDetail> problemResponse(
+            HttpStatus status,
+            String errorCode,
+            String title,
+            String detail,
+            HttpServletRequest request) {
+        return response(status, problemDetailsFactory.create(status, errorCode, title, detail, request));
     }
 }
