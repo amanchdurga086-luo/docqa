@@ -17,5 +17,7 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
 
     boolean existsByUser_IdAndContentHash(UUID userId, String contentHash);
 
+    long countByUser_Id(UUID userId);
+
     long deleteByIdAndUser_Id(UUID id, UUID userId);
 }
