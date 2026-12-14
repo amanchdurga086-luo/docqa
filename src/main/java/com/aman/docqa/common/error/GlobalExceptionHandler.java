@@ -92,7 +92,7 @@ public class GlobalExceptionHandler {
                 "Internal server error",
                 "An unexpected error occurred.",
                 request);
-        LOGGER.error("Unhandled exception traceId={}", problemDetail.getProperties().get("traceId"), exception);
+        LOGGER.error("event=unexpected_error errorCode=INTERNAL_ERROR", exception);
         return response(HttpStatus.INTERNAL_SERVER_ERROR, problemDetail);
     }
 
