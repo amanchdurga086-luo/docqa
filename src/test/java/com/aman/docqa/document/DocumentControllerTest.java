@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import com.aman.docqa.common.error.GlobalExceptionHandler;
 import com.aman.docqa.common.error.ProblemDetailsFactory;
+import com.aman.docqa.common.error.SecurityProblemHandler;
 import com.aman.docqa.common.error.ServiceBusyException;
 import com.aman.docqa.config.SecurityConfig;
 import com.aman.docqa.user.User;
@@ -38,7 +39,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(DocumentController.class)
-@Import({ SecurityConfig.class, GlobalExceptionHandler.class, ProblemDetailsFactory.class })
+@Import({ SecurityConfig.class, SecurityProblemHandler.class, GlobalExceptionHandler.class, ProblemDetailsFactory.class })
 @TestPropertySource(properties = "app.jwt.secret=test-jwt-secret-must-be-at-least-32-bytes-long")
 class DocumentControllerTest {
 
