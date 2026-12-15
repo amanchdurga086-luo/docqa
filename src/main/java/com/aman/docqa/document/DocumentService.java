@@ -19,6 +19,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -85,9 +87,38 @@ public class DocumentService {
     public void delete(UUID userId, UUID documentId) {
         var document = documentRepository.findByIdAndUser_Id(documentId, userId)
                 .orElseThrow(() -> new DocumentNotFoundException(documentId));
+        var storageKey = document.getStorageKey();
         documentRepository.delete(document);
         document.getUser().incrementDocumentsVersion();
+        schedulePostCommitFileDeletion(userId, documentId, storageKey);
         LOGGER.info("event=document_deleted userId={} docId={}", userId, documentId);
+    }
+
+    private void schedulePostCommitFileDeletion(UUID userId, UUID documentId, String storageKey) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteStoredFileAfterCommit(userId, documentId, storageKey);
+                }
+            });
+        }
+        else {
+            deleteStoredFileAfterCommit(userId, documentId, storageKey);
+        }
+    }
+
+    private void deleteStoredFileAfterCommit(UUID userId, UUID documentId, String storageKey) {
+        try {
+            if (!fileStorageService.delete(storageKey)) {
+                LOGGER.warn("event=deleted_document_file_missing userId={} docId={} storageKey={}",
+                        userId, documentId, storageKey);
+            }
+        }
+        catch (RuntimeException exception) {
+            LOGGER.warn("event=orphan_file_detected userId={} docId={} storageKey={}",
+                    userId, documentId, storageKey, exception);
+        }
     }
 
     private Document persistDocument(
