@@ -21,9 +21,11 @@ import com.aman.docqa.user.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -34,10 +36,16 @@ class IngestionServiceTest {
     private DocumentRepository documentRepository;
 
     @Mock
+    private DocumentChunkRepository documentChunkRepository;
+
+    @Mock
     private FileStorageService fileStorageService;
 
     @Mock
     private PdfTextExtractor pdfTextExtractor;
+
+    @Mock
+    private EmbeddingGateway embeddingGateway;
 
     private DocumentUploadProperties uploadProperties;
     private IngestionService ingestionService;
@@ -45,6 +53,7 @@ class IngestionServiceTest {
     private UUID userId;
     private UUID documentId;
     private String storageKey;
+    private User user;
     private Document document;
 
     @BeforeEach
@@ -52,9 +61,11 @@ class IngestionServiceTest {
         uploadProperties = new DocumentUploadProperties();
         ingestionService = new IngestionService(
                 documentRepository,
+                documentChunkRepository,
                 fileStorageService,
                 pdfTextExtractor,
                 new Chunker(new ChunkingProperties()),
+                embeddingGateway,
                 uploadProperties,
                 TransactionOperations.withoutTransaction());
 
@@ -62,26 +73,85 @@ class IngestionServiceTest {
         documentId = UUID.randomUUID();
         storageKey = UUID.randomUUID().toString();
 
-        var user = new User("student@example.com", "hashed-password");
+        user = new User("student@example.com", "hashed-password");
         ReflectionTestUtils.setField(user, "id", userId);
         document = new Document(user, "notes.pdf", storageKey, "a".repeat(64), 1024L);
         ReflectionTestUtils.setField(document, "id", documentId);
     }
 
     @Test
-    void ingestDocumentExtractsPagesAndRecordsPageCount() {
+    @SuppressWarnings("unchecked")
+    void ingestDocumentPersistsChunksWithEmbeddingsAndMarksReady() {
         var resource = new ByteArrayResource(new byte[] { 1, 2, 3 });
+        var v1 = new float[DocumentChunk.EMBEDDING_DIMENSIONS];
+        var v2 = new float[DocumentChunk.EMBEDDING_DIMENSIONS];
+        v1[0] = 0.25f;
+        v2[0] = 0.75f;
+
         when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
         when(fileStorageService.load(storageKey)).thenReturn(resource);
         when(pdfTextExtractor.extract(resource)).thenReturn(new ExtractedPdf(
                 2,
                 List.of(new ExtractedPage(1, "Page 1 text"), new ExtractedPage(2, "Page 2 text"))));
+        when(embeddingGateway.embedDocuments(List.of("Page 1 text", "Page 2 text")))
+                .thenReturn(List.of(v1, v2));
 
         ingestionService.ingestDocument(documentId);
 
         assertThat(document.getPageCount()).isEqualTo(2);
-        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PROCESSING);
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.READY);
         assertThat(document.getFailureReason()).isNull();
+        assertThat(user.getDocumentsVersion()).isEqualTo(1L);
+
+        ArgumentCaptor<List<DocumentChunk>> chunksCaptor = ArgumentCaptor.forClass(List.class);
+        verify(documentChunkRepository).saveAllAndFlush(chunksCaptor.capture());
+        var savedChunks = chunksCaptor.getValue();
+        assertThat(savedChunks).hasSize(2);
+        assertThat(savedChunks.get(0).getChunkIndex()).isZero();
+        assertThat(savedChunks.get(0).getPageNumber()).isEqualTo(1);
+        assertThat(savedChunks.get(0).getContent()).isEqualTo("Page 1 text");
+        assertThat(savedChunks.get(0).getUser()).isSameAs(user);
+        assertThat(savedChunks.get(1).getChunkIndex()).isEqualTo(1);
+        assertThat(savedChunks.get(1).getPageNumber()).isEqualTo(2);
+        verify(documentRepository).saveAndFlush(document);
+    }
+
+    @Test
+    void ingestDocumentExitsQuietlyWhenDocumentDeletedBeforeChunkInsert() {
+        var resource = new ByteArrayResource(new byte[] { 1, 2, 3 });
+        var vector = new float[DocumentChunk.EMBEDDING_DIMENSIONS];
+
+        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
+        when(fileStorageService.load(storageKey)).thenReturn(resource);
+        when(pdfTextExtractor.extract(resource)).thenReturn(new ExtractedPdf(
+                1,
+                List.of(new ExtractedPage(1, "Page 1 text"))));
+        when(embeddingGateway.embedDocuments(List.of("Page 1 text"))).thenReturn(List.of(vector));
+        when(documentChunkRepository.saveAllAndFlush(any()))
+                .thenThrow(new DataIntegrityViolationException("fk_document_deleted"));
+        when(documentRepository.existsById(documentId)).thenReturn(false);
+
+        ingestionService.ingestDocument(documentId);
+
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.PROCESSING);
+        assertThat(user.getDocumentsVersion()).isZero();
+    }
+
+    @Test
+    void ingestDocumentMarksFailedWhenEmbeddingGenerationFails() {
+        var resource = new ByteArrayResource(new byte[] { 1, 2, 3 });
+        when(documentRepository.findById(documentId)).thenReturn(Optional.of(document));
+        when(fileStorageService.load(storageKey)).thenReturn(resource);
+        when(pdfTextExtractor.extract(resource)).thenReturn(new ExtractedPdf(
+                1,
+                List.of(new ExtractedPage(1, "Page 1 text"))));
+        when(embeddingGateway.embedDocuments(List.of("Page 1 text")))
+                .thenThrow(new EmbeddingException("Gemini unavailable"));
+
+        ingestionService.ingestDocument(documentId);
+
+        assertThat(document.getStatus()).isEqualTo(DocumentStatus.FAILED);
+        assertThat(document.getFailureReason()).isEqualTo("Failed to generate embeddings for document.");
         verify(documentRepository).saveAndFlush(document);
     }
 

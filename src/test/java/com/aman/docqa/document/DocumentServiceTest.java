@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.aman.docqa.common.error.ServiceBusyException;
+import com.aman.docqa.document.storage.FileStorageException;
 import com.aman.docqa.document.storage.FileStorageService;
 import com.aman.docqa.ingestion.IngestionService;
 import com.aman.docqa.user.User;
@@ -32,6 +33,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
 class DocumentServiceTest {
@@ -168,16 +170,43 @@ class DocumentServiceTest {
     }
 
     @Test
-    void deleteRemovesOwnedDocumentAndIncrementsDocumentsVersion() {
+    void deleteRemovesOwnedDocumentIncrementsDocumentsVersionAndDeletesStoredFile() {
         var docId = UUID.randomUUID();
-        var document = new Document(user, "notes.pdf", UUID.randomUUID().toString(), "c".repeat(64), 100L);
+        var storageKey = UUID.randomUUID().toString();
+        var document = new Document(user, "notes.pdf", storageKey, "c".repeat(64), 100L);
         ReflectionTestUtils.setField(document, "id", docId);
         when(documentRepository.findByIdAndUser_Id(docId, userId)).thenReturn(Optional.of(document));
+        when(fileStorageService.delete(storageKey)).thenReturn(true);
 
         documentService.delete(userId, docId);
 
         verify(documentRepository).delete(document);
+        verify(fileStorageService).delete(storageKey);
         assertThat(user.getDocumentsVersion()).isEqualTo(1L);
+    }
+
+    @Test
+    void deleteDefersFileRemovalUntilAfterCommitAndSwallowsOrphanDeletionFailure() {
+        var docId = UUID.randomUUID();
+        var storageKey = UUID.randomUUID().toString();
+        var document = new Document(user, "notes.pdf", storageKey, "e".repeat(64), 100L);
+        ReflectionTestUtils.setField(document, "id", docId);
+        when(documentRepository.findByIdAndUser_Id(docId, userId)).thenReturn(Optional.of(document));
+        when(fileStorageService.delete(storageKey)).thenThrow(new FileStorageException("disk error"));
+
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            documentService.delete(userId, docId);
+            verify(fileStorageService, never()).delete(storageKey);
+
+            for (var synchronization : TransactionSynchronizationManager.getSynchronizations()) {
+                synchronization.afterCommit();
+            }
+            verify(fileStorageService).delete(storageKey);
+        }
+        finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     @Test
