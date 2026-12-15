@@ -5,6 +5,11 @@ import java.util.UUID;
 import com.aman.docqa.qa.dto.AskQuestionRequest;
 import com.aman.docqa.qa.dto.QuestionResponse;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/questions")
+@Tag(name = "Questions", description = "Ask grounded questions across READY documents")
+@SecurityRequirement(name = "bearerAuth")
 public class QuestionController {
 
     private final QaService qaService;
@@ -25,8 +32,9 @@ public class QuestionController {
     }
 
     @PostMapping
+    @Operation(summary = "Ask a question and receive a cited answer or not-found response")
     public QuestionResponse ask(
-            @AuthenticationPrincipal Jwt jwt,
+            @Parameter(hidden = true) @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody AskQuestionRequest request) {
         return qaService.ask(currentUserId(jwt), request.question());
     }
