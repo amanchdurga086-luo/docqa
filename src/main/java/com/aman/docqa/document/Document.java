@@ -159,6 +159,12 @@ public class Document {
         this.pageCount = pageCount;
     }
 
+    public void markReady(int pageCount) {
+        this.pageCount = pageCount;
+        this.status = DocumentStatus.READY;
+        this.failureReason = null;
+    }
+
     public void markFailed(String failureReason) {
         markFailed(this.pageCount, failureReason);
     }
