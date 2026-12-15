@@ -7,6 +7,9 @@ import com.aman.docqa.auth.dto.LoginResponse;
 import com.aman.docqa.auth.dto.RegisterRequest;
 import com.aman.docqa.auth.dto.RegisterResponse;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@Tag(name = "Authentication", description = "Account registration and JWT login")
 public class AuthController {
 
     private static final String BEARER_TOKEN_TYPE = "Bearer";
@@ -31,6 +35,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @Operation(summary = "Register a new user account")
     public ResponseEntity<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         var user = authService.register(request.email(), request.password());
         var response = new RegisterResponse(user.getId(), user.getEmail(), user.getCreatedAt());
@@ -38,6 +43,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @Operation(summary = "Authenticate and receive a 60-minute Bearer JWT")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         var accessToken = authService.login(request.email(), request.password());
         var expiresIn = Duration.ofMinutes(jwtService.getExpiryMinutes()).toSeconds();
