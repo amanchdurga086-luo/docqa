@@ -15,7 +15,7 @@ Users register, upload their own PDFs, and ask natural-language questions answer
 
 ## Gemini API Data-Sharing Notice
 
-> **Important Privacy Disclosure:** Text extracted from uploaded PDFs and questions submitted to `POST /api/v1/questions` are sent to **Google's Gemini API** for embedding generation (`gemini-embedding-2`) and answer generation. Review Google's Gemini API terms of service and data-use policy (especially free-tier vs. paid-tier logging/retention terms) before uploading sensitive, confidential, or regulated documents.
+> **Important Privacy Disclosure:** Text extracted from uploaded PDFs and questions submitted to `POST /api/v1/questions` are sent to **Google's Gemini API** for embedding generation (`gemini-embedding-2`) and answer generation. Under Google AI Studio's Gemini API terms, **Free tier** inputs and outputs may be reviewed and used by Google to improve its products and models, whereas **Paid tier** data is not used to train or improve Google's models. Upgrade to a Paid tier (or avoid uploading confidential material) before processing sensitive documents.
 
 ## Local Development
 
