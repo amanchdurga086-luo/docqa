@@ -1,7 +1,10 @@
 package com.aman.docqa.common.error;
 
+import java.util.List;
+
 import com.aman.docqa.auth.EmailAlreadyExistsException;
 import com.aman.docqa.auth.InvalidCredentialsException;
+import com.aman.docqa.document.DocumentNotFoundException;
 import com.aman.docqa.document.DocumentUploadValidationError;
 import com.aman.docqa.document.DocumentUploadValidationException;
 
@@ -14,6 +17,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -45,6 +50,43 @@ public class GlobalExceptionHandler {
                 .map(this::toValidationError)
                 .toList();
         problemDetail.setProperty("errors", errors);
+        return response(HttpStatus.BAD_REQUEST, problemDetail);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ProblemDetail> handleMethodValidation(
+            HandlerMethodValidationException exception,
+            HttpServletRequest request) {
+        var problemDetail = problemDetailsFactory.create(
+                HttpStatus.BAD_REQUEST,
+                "VALIDATION_FAILED",
+                "Validation failed",
+                "One or more parameters are invalid.",
+                request);
+        var errors = exception.getParameterValidationResults().stream()
+                .flatMap(result -> {
+                    var parameterName = result.getMethodParameter().getParameterName();
+                    var field = parameterName != null ? parameterName : "parameter";
+                    return result.getResolvableErrors().stream()
+                            .map(error -> new ValidationError(field, error.getDefaultMessage()));
+                })
+                .toList();
+        problemDetail.setProperty("errors", errors);
+        return response(HttpStatus.BAD_REQUEST, problemDetail);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ProblemDetail> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception,
+            HttpServletRequest request) {
+        var problemDetail = problemDetailsFactory.create(
+                HttpStatus.BAD_REQUEST,
+                "VALIDATION_FAILED",
+                "Validation failed",
+                "One or more parameters are invalid.",
+                request);
+        problemDetail.setProperty("errors", List.of(
+                new ValidationError(exception.getName(), "invalid parameter value")));
         return response(HttpStatus.BAD_REQUEST, problemDetail);
     }
 
@@ -85,6 +127,18 @@ public class GlobalExceptionHandler {
                 "Invalid email or password.",
                 request);
         return response(HttpStatus.UNAUTHORIZED, problemDetail);
+    }
+
+    @ExceptionHandler(DocumentNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleDocumentNotFound(
+            DocumentNotFoundException exception,
+            HttpServletRequest request) {
+        return problemResponse(
+                HttpStatus.NOT_FOUND,
+                "DOCUMENT_NOT_FOUND",
+                "Document not found",
+                "No document with this id exists.",
+                request);
     }
 
     @ExceptionHandler(DocumentUploadValidationException.class)
@@ -128,6 +182,19 @@ public class GlobalExceptionHandler {
                 "FILE_TOO_LARGE",
                 "File too large",
                 "The uploaded file exceeds the configured size limit.",
+                request);
+    }
+
+    @ExceptionHandler(ServiceBusyException.class)
+    public ResponseEntity<ProblemDetail> handleServiceBusy(
+            ServiceBusyException exception,
+            HttpServletRequest request) {
+        LOGGER.warn("event=service_busy errorCode=SERVICE_BUSY");
+        return problemResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "SERVICE_BUSY",
+                "Service busy",
+                "Document processing queue is full. Please try again later.",
                 request);
     }
 
