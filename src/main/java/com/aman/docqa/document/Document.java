@@ -31,6 +31,8 @@ import jakarta.validation.constraints.Size;
                 columnNames = { "user_id", "content_hash" }))
 public class Document {
 
+    private static final int MAX_FAILURE_REASON_LENGTH = 500;
+
     @Id
     private UUID id;
 
@@ -151,5 +153,29 @@ public class Document {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public void updatePageCount(int pageCount) {
+        this.pageCount = pageCount;
+    }
+
+    public void markFailed(String failureReason) {
+        markFailed(this.pageCount, failureReason);
+    }
+
+    public void markFailed(Integer pageCount, String failureReason) {
+        this.pageCount = pageCount;
+        this.status = DocumentStatus.FAILED;
+        this.failureReason = normalizeFailureReason(failureReason);
+    }
+
+    private static String normalizeFailureReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "Processing failed.";
+        }
+        var trimmed = reason.trim();
+        return trimmed.length() <= MAX_FAILURE_REASON_LENGTH
+                ? trimmed
+                : trimmed.substring(0, MAX_FAILURE_REASON_LENGTH);
     }
 }
