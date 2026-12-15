@@ -7,6 +7,7 @@ import com.aman.docqa.auth.InvalidCredentialsException;
 import com.aman.docqa.document.DocumentNotFoundException;
 import com.aman.docqa.document.DocumentUploadValidationError;
 import com.aman.docqa.document.DocumentUploadValidationException;
+import com.aman.docqa.qa.LlmUnavailableException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -195,6 +196,19 @@ public class GlobalExceptionHandler {
                 "SERVICE_BUSY",
                 "Service busy",
                 "Document processing queue is full. Please try again later.",
+                request);
+    }
+
+    @ExceptionHandler(LlmUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleLlmUnavailable(
+            LlmUnavailableException exception,
+            HttpServletRequest request) {
+        LOGGER.warn("event=llm_unavailable errorCode=LLM_UNAVAILABLE");
+        return problemResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "LLM_UNAVAILABLE",
+                "AI service unavailable",
+                "The AI service is temporarily unavailable. Please try again later.",
                 request);
     }
 

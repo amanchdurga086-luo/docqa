@@ -120,4 +120,16 @@ class GeminiEmbeddingGatewayTest {
                 .isInstanceOf(EmbeddingException.class)
                 .hasMessageContaining("dimensions");
     }
+
+    @Test
+    void embedQueryIncludesRetrievalInstructionPrefix() {
+        var vector = new float[] { 0.3f, 0.4f, 0.5f };
+        when(embeddingModel.embedForResponse(List.of(
+                "Retrieve relevant passages from student notes to answer this question: What is paging?")))
+                .thenReturn(new EmbeddingResponse(List.of(new Embedding(vector, 0))));
+
+        var result = gateway.embedQuery("  What is paging?  ");
+
+        assertThat(result).containsExactly(vector);
+    }
 }
