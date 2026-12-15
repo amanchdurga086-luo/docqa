@@ -19,6 +19,9 @@ public class DocumentUploadProperties {
     @Min(1)
     private int maxDocumentsPerUser = 20;
 
+    @Min(1)
+    private int maxPagesPerDocument = 200;
+
     public DataSize getMaxFileSize() {
         return maxFileSize;
     }
@@ -33,5 +36,13 @@ public class DocumentUploadProperties {
 
     public void setMaxDocumentsPerUser(int maxDocumentsPerUser) {
         this.maxDocumentsPerUser = maxDocumentsPerUser;
+    }
+
+    public int getMaxPagesPerDocument() {
+        return maxPagesPerDocument;
+    }
+
+    public void setMaxPagesPerDocument(int maxPagesPerDocument) {
+        this.maxPagesPerDocument = maxPagesPerDocument;
     }
 }
