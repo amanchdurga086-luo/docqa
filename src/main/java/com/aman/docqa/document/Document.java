@@ -5,6 +5,9 @@ import java.util.UUID;
 
 import com.aman.docqa.user.User;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -53,7 +56,8 @@ public class Document {
 
     @NotBlank
     @Pattern(regexp = "(?i)[0-9a-f]{64}")
-    @Column(name = "content_hash", nullable = false, length = 64)
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "content_hash", nullable = false, length = 64, columnDefinition = "char(64)")
     private String contentHash;
 
     @PositiveOrZero
