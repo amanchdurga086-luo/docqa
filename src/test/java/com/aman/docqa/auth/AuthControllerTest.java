@@ -17,6 +17,7 @@ import java.util.UUID;
 
 import com.aman.docqa.common.error.GlobalExceptionHandler;
 import com.aman.docqa.common.error.ProblemDetailsFactory;
+import com.aman.docqa.common.error.SecurityProblemHandler;
 import com.aman.docqa.common.logging.RequestIdFilter;
 import com.aman.docqa.config.SecurityConfig;
 import com.aman.docqa.document.DocumentController;
@@ -41,7 +42,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest({ AuthController.class, DocumentController.class })
-@Import({ SecurityConfig.class, JwtService.class, GlobalExceptionHandler.class, ProblemDetailsFactory.class, RequestIdFilter.class })
+@Import({
+        SecurityConfig.class,
+        SecurityProblemHandler.class,
+        JwtService.class,
+        GlobalExceptionHandler.class,
+        ProblemDetailsFactory.class,
+        RequestIdFilter.class
+})
 @TestPropertySource(properties = {
         "app.jwt.secret=test-jwt-secret-must-be-at-least-32-bytes-long",
         "app.jwt.expiry-minutes=60"
@@ -208,19 +216,31 @@ class AuthControllerTest {
                 JWT_SECRET);
 
         mockMvc.perform(get("/api/v1/documents"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
 
         mockMvc.perform(get("/api/v1/documents")
                         .header("Authorization", "Bearer not-a-jwt"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
 
         mockMvc.perform(get("/api/v1/documents")
                         .header("Authorization", "Bearer " + wrongSecretToken))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
 
         mockMvc.perform(get("/api/v1/documents")
                         .header("Authorization", "Bearer " + expiredToken))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.traceId").isNotEmpty());
     }
 
     private String signToken(UUID userId, Instant expiresAt, String secret) throws Exception {

@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import com.aman.docqa.common.error.GlobalExceptionHandler;
 import com.aman.docqa.common.error.ProblemDetailsFactory;
+import com.aman.docqa.common.error.SecurityProblemHandler;
 import com.aman.docqa.common.logging.RequestIdFilter;
 import com.aman.docqa.config.SecurityConfig;
 import com.aman.docqa.qa.dto.CitationResponse;
@@ -27,7 +28,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(QuestionController.class)
-@Import({ SecurityConfig.class, GlobalExceptionHandler.class, ProblemDetailsFactory.class, RequestIdFilter.class })
+@Import({ SecurityConfig.class, SecurityProblemHandler.class, GlobalExceptionHandler.class, ProblemDetailsFactory.class, RequestIdFilter.class })
 @TestPropertySource(properties = "app.jwt.secret=test-jwt-secret-must-be-at-least-32-bytes-long")
 class QuestionControllerTest {
 
