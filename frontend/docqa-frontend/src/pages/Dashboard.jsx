@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  User,
   FileText,
   Upload,
   MessageSquare,
@@ -17,7 +18,6 @@ import {
   Menu,
   X,
   Trash2,
-  RefreshCw,
   LoaderCircle,
   AlertCircle,
   CheckCircle2,
@@ -83,6 +83,9 @@ export default function Dashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [question, setQuestion] = useState("");
+  const [chatMessages, setChatMessages] = useState([]);
+  const [asking, setAsking] = useState(false);
+  const [chatError, setChatError] = useState("");
 
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -117,15 +120,64 @@ export default function Dashboard() {
       return;
     }
 
+    setUploadError("");
+    setUploadSuccess("");
+
     // Store the selected PDF before uploading it to the backend.
     setSelectedFile(file);
   }
 
-  function handleQuestionSubmit(event) {
+  async function handleQuestionSubmit(event) {
     event.preventDefault();
 
-    // Chat API integration will be implemented in a later step.
-    if (!question.trim()) return;
+    const trimmedQuestion = question.trim();
+
+    if (asking || !trimmedQuestion) return;
+
+    // Match backend validation: 3 to 1000 characters.
+    if (trimmedQuestion.length < 3 || trimmedQuestion.length > 1000) {
+      setChatError("Your question must contain between 3 and 1000 characters.");
+      return;
+    }
+
+    setAsking(true);
+    setChatError("");
+    setQuestion("");
+
+    // Display the user's question immediately.
+    setChatMessages((previous) => [
+      ...previous,
+      {
+        id: Date.now(),
+        role: "user",
+        content: trimmedQuestion,
+      },
+    ]);
+
+    try {
+      const response = await apiRequest("/api/v1/questions", {
+        method: "POST",
+        body: JSON.stringify({
+          question: trimmedQuestion,
+        }),
+      });
+
+      setChatMessages((previous) => [
+        ...previous,
+        {
+          id: Date.now() + 1,
+          role: "assistant",
+          content: response.answer,
+          found: response.found,
+          citations: response.citations ?? [],
+        },
+      ]);
+    } catch (error) {
+      setChatError(error.message);
+      console.error("Question submission failed:", error);
+    } finally {
+      setAsking(false);
+    }
   }
 
   async function handleUpload() {
@@ -151,10 +203,18 @@ export default function Dashboard() {
       setSelectedFile(null);
       setCurrentPage(0);
 
+      const response = await apiRequest(
+        `/api/v1/documents?page=0&size=${PAGE_SIZE}`,
+      );
+
+      setDocuments(response.content ?? []);
+      setTotalPages(response.totalPages ?? 0);
+      setTotalElements(response.totalElements ?? 0);
+
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-      await fetchDocuments(false);
+      // await fetchDocuments(false);
     } catch (error) {
       setUploadError(error.message);
       console.error("Document upload failed:", error);
@@ -228,7 +288,6 @@ export default function Dashboard() {
         // Refresh the current document page.
         await fetchDocuments(false);
       }
-
     } catch (error) {
       setDocumentsError(error.message);
       console.error("Document deletion failed:", error);
@@ -600,47 +659,138 @@ export default function Dashboard() {
               </span>
             </div>
 
-            <div className="chat-body">
-              <div className="welcome-message">
-                <div className="welcome-icon">
-                  <Bot size={31} />
-                </div>
+            <div
+              className={`chat-body ${
+                chatMessages.length > 0 ? "chat-body-active" : ""
+              }`}
+            >
+              {chatMessages.length === 0 ? (
+                <div className="welcome-message">
+                  <div className="welcome-icon">
+                    <Bot size={31} />
+                  </div>
 
-                <h2>Welcome to DocQA</h2>
+                  <h2>Welcome to DocQA</h2>
 
-                <p>
-                  Your AI-powered document assistant. Upload your PDFs and ask
-                  questions to find information quickly.
-                </p>
+                  <p>
+                    Your AI-powered document assistant. Upload your PDFs and ask
+                    questions to find information quickly.
+                  </p>
 
-                <div className="suggestion-card">
-                  <Sparkles size={17} />
-                  <div>
-                    <strong>Get started</strong>
-                    <span>
-                      Upload a PDF document using the panel on the left. Once
-                      processing is complete, you can ask questions about its
-                      contents.
-                    </span>
+                  <div className="suggestion-card">
+                    <Sparkles size={17} />
+
+                    <div>
+                      <strong>Get started</strong>
+                      <span>
+                        Upload a PDF document using the panel on the left. Once
+                        processing is complete, ask questions about its
+                        contents.
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="chat-messages">
+                  {chatMessages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`chat-message ${message.role}`}
+                    >
+                      <div className="message-avatar">
+                        {message.role === "user" ? (
+                          <User size={17} />
+                        ) : (
+                          <Bot size={18} />
+                        )}
+                      </div>
+
+                      <div className="message-content">
+                        <span className="message-author">
+                          {message.role === "user" ? "You" : "DocQA Assistant"}
+                        </span>
+
+                        <div className="message-bubble">{message.content}</div>
+
+                        {message.role === "assistant" &&
+                          message.found &&
+                          message.citations.length > 0 && (
+                            <div className="citations-section">
+                              <div className="citations-heading">
+                                <FileText size={15} />
+                                Sources ({message.citations.length})
+                              </div>
+
+                              {message.citations.map((citation, index) => (
+                                <article
+                                  className="citation-card"
+                                  key={`${citation.documentId}-${citation.page}-${index}`}
+                                >
+                                  <div className="citation-header">
+                                    <FileText size={15} />
+
+                                    <strong title={citation.filename}>
+                                      {citation.filename}
+                                    </strong>
+
+                                    <span>Page {citation.page}</span>
+                                  </div>
+
+                                  <p>{citation.snippet}</p>
+                                </article>
+                              ))}
+                            </div>
+                          )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {asking && (
+                    <div className="chat-message assistant">
+                      <div className="message-avatar">
+                        <Bot size={18} />
+                      </div>
+
+                      <div className="message-content">
+                        <span className="message-author">DocQA Assistant</span>
+
+                        <div className="typing-indicator">
+                          <span />
+                          <span />
+                          <span />
+                          <small>Thinking...</small>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="chat-input-container">
+              {chatError && (
+                <div className="upload-feedback upload-error" role="alert">
+                  {chatError}
+                </div>
+              )}
+
               <form className="chat-input-form" onSubmit={handleQuestionSubmit}>
                 <textarea
                   value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
+                  onChange={(event) => {
+                    setQuestion(event.target.value);
+                    setChatError("");
+                  }}
                   placeholder="Ask a question about your documents..."
                   rows={1}
-                  disabled
+                  maxLength={1000}
+                  disabled={asking}
                 />
 
                 <button
                   type="submit"
                   className="send-button"
-                  disabled
+                  disabled={asking || !question.trim()}
                   aria-label="Send question"
                 >
                   <Send size={18} />
