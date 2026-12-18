@@ -1,8 +1,8 @@
-
 /* Dashboard layout */
 .dashboard {
   display: flex;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   width: 100%;
   background: #f8fafc;
   color: #172033;
@@ -17,7 +17,9 @@
   flex-direction: column;
   background: #ffffff;
   border-right: 1px solid #e8edf3;
-  transition: width 0.25s ease, min-width 0.25s ease;
+  transition:
+    width 0.25s ease,
+    min-width 0.25s ease;
   z-index: 20;
 }
 
@@ -74,7 +76,9 @@
   color: #718096;
   background: transparent;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition:
+    background 0.2s,
+    color 0.2s;
 }
 
 .icon-button:hover:not(:disabled) {
@@ -235,6 +239,7 @@
 /* Main workspace */
 .main-workspace {
   min-width: 0;
+  min-height: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -310,6 +315,7 @@
 
 .documents-panel {
   padding: 22px 18px;
+  min-height: 0
 }
 
 .panel-heading {
@@ -355,7 +361,9 @@
   border-radius: 12px;
   background: #fafaff;
   cursor: pointer;
-  transition: border 0.2s, background 0.2s;
+  transition:
+    border 0.2s,
+    background 0.2s;
 }
 
 .upload-area:hover {
@@ -485,7 +493,7 @@
 
 /* Chat panel */
 .chat-panel {
-  min-height: 550px;
+  min-height: 0;
 }
 
 .chat-header {
@@ -780,7 +788,6 @@
   }
 }
 
-
 .confirm-upload-button {
   width: 100%;
   min-height: 42px;
@@ -829,11 +836,18 @@
   border: 1px solid #abefc6;
 }
 
-
 /* Document management */
 .documents-list {
   flex: 1;
-  min-height: 170px;
+  min-height: 0;
+  margin-top: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+}
+
+.upload-note {
+  flex-shrink: 0;
   margin-top: 12px;
 }
 
@@ -979,11 +993,12 @@
   cursor: not-allowed;
 }
 
-
 /* AI chat messages */
 .chat-body-active {
   display: block;
+  flex: 1;
   overflow-y: auto;
+  min-height: 0;
   padding: 25px;
 }
 
@@ -1150,7 +1165,9 @@
 }
 
 @keyframes chat-typing {
-  0%, 60%, 100% {
+  0%,
+  60%,
+  100% {
     opacity: 0.35;
     transform: translateY(0);
   }
@@ -1166,6 +1183,12 @@
     padding: 18px 12px;
   }
 
+  .dashboard {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
   .message-content {
     max-width: 88%;
   }
@@ -1173,4 +1196,214 @@
   .message-bubble {
     font-size: 12px;
   }
+}
+
+/* Markdown rendering inside AI responses */
+
+.markdown-content {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.markdown-content > :first-child {
+  margin-top: 0;
+}
+
+.markdown-content > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4 {
+  margin: 12px 0 6px;
+  color: #263248;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.markdown-content h1 {
+  font-size: 19px;
+}
+.markdown-content h2 {
+  font-size: 17px;
+}
+.markdown-content h3 {
+  font-size: 15px;
+}
+.markdown-content h4 {
+  font-size: 13px;
+}
+
+.markdown-content p {
+  margin: 5px 0;
+}
+
+.markdown-content ul,
+.markdown-content ol {
+  margin: 6px 0;
+  padding-left: 22px;
+}
+
+.markdown-content li {
+  margin: 2px 0;
+  padding: 0;
+}
+
+.markdown-content li > p {
+  margin: 2px 0;
+}
+
+.markdown-content li > ul,
+.markdown-content li > ol {
+  margin: 3px 0;
+}
+
+.markdown-content strong {
+  color: #263248;
+  font-weight: 700;
+}
+
+.markdown-content blockquote {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #8175f0;
+  background: #f5f4ff;
+  color: #667085;
+}
+
+.markdown-content a {
+  color: #5546e8;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.markdown-content code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: #eeeff4;
+  color: #5546e8;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+.markdown-content pre {
+  margin: 8px 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: #1e2432;
+  color: #e5e7eb;
+  overflow-x: auto;
+}
+
+.markdown-content pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  white-space: pre;
+}
+
+.markdown-content table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.markdown-content th,
+.markdown-content td {
+  padding: 7px 9px;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+}
+
+.markdown-content th {
+  background: #f3f2ff;
+  color: #344054;
+  font-weight: 700;
+}
+
+.markdown-content hr {
+  margin: 10px 0;
+  border: 0;
+  border-top: 1px solid #e5e7eb;
+}
+
+.markdown-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.copy-answer-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: transparent;
+  color: #667085;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.copy-answer-button:hover {
+  background: #f5f4ff;
+  color: #5546e8;
+  border-color: #d8d2ff;
+}
+
+/* Fix excessive vertical spacing in AI Markdown lists */
+.message-bubble .markdown-content ul,
+.message-bubble .markdown-content ol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-block: 5px;
+  padding-left: 22px;
+}
+
+.message-bubble .markdown-content li {
+  margin: 0 !important;
+  padding: 0;
+  line-height: 1.5;
+}
+
+.message-bubble .markdown-content li > p {
+  margin: 0 !important;
+  line-height: 1.5;
+}
+
+.message-bubble .markdown-content li > ul,
+.message-bubble .markdown-content li > ol {
+  margin-block: 3px;
+}
+
+
+/* Document list search */
+.documents-search-input {
+  width: min(145px, 48%);
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #e2e5ec;
+  border-radius: 8px;
+  outline: none;
+  color: #344054;
+  background: #ffffff;
+  font: inherit;
+  font-size: 11px;
+}
+
+.documents-search-input:focus {
+  border-color: #aaa2f5;
+  box-shadow: 0 0 0 2px #5546e81a;
+}
+
+.documents-search-input::placeholder {
+  color: #a4adbb;
 }

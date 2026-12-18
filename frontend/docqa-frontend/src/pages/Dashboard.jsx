@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   User,
   FileText,
@@ -13,6 +15,8 @@ import {
   Sparkles,
   Send,
   Bot,
+  Copy,
+  Check,
   FileUp,
   ShieldCheck,
   Menu,
@@ -73,7 +77,7 @@ function getStatusDetails(status) {
   }
 }
 
-const PAGE_SIZE = 2;
+const PAGE_SIZE = 20;
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -86,6 +90,8 @@ export default function Dashboard() {
   const [chatMessages, setChatMessages] = useState([]);
   const [asking, setAsking] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [copiedMessageId, setCopiedMessageId] = useState(null);
+  const [copyErrorMessageId, setCopyErrorMessageId] = useState(null);
 
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
@@ -99,6 +105,23 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
+  const [documentSearchOpen, setDocumentSearchOpen] = useState(false);
+  const [documentSearch, setDocumentSearch] = useState("");
+
+  const chatEndRef = useRef(null);
+
+  const filteredDocuments = documents.filter((document) =>
+    document.originalName
+      ?.toLowerCase()
+      .includes(documentSearch.trim().toLowerCase()),
+  );
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "end",
+    });
+  }, [chatMessages, asking]);
 
   function handleLogout() {
     clearAccessToken();
@@ -125,6 +148,29 @@ export default function Dashboard() {
 
     // Store the selected PDF before uploading it to the backend.
     setSelectedFile(file);
+  }
+
+  async function handleCopyAnswer(message) {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedMessageId(message.id);
+      setCopyErrorMessageId(null);
+
+      window.setTimeout(() => {
+        setCopiedMessageId((currentId) =>
+          currentId === message.id ? null : currentId,
+        );
+      }, 1800);
+    } catch (error) {
+      console.error("Failed to copy answer:", error);
+      setCopyErrorMessageId(message.id);
+
+      window.setTimeout(() => {
+        setCopyErrorMessageId((currentId) =>
+          currentId === message.id ? null : currentId,
+        );
+      }, 1800);
+    }
   }
 
   async function handleQuestionSubmit(event) {
@@ -508,12 +554,31 @@ export default function Dashboard() {
             )}
             <div className="documents-list-heading">
               <h3>All documents</h3>
+              {documentSearchOpen && (
+                <input
+                  className="documents-search-input"
+                  type="search"
+                  value={documentSearch}
+                  onChange={(event) => setDocumentSearch(event.target.value)}
+                  placeholder="Search this page..."
+                  aria-label="Search documents on this page"
+                  autoFocus
+                />
+              )}
               <button
+                type="button"
                 className="icon-button"
-                title="Search documents (coming soon)"
-                disabled
+                title={documentSearchOpen ? "Close search" : "Search documents on this page"}
+                aria-label={documentSearchOpen ? "Close document search" : "Open document search"}
+                aria-pressed={documentSearchOpen}
+                onClick={() => {
+                  setDocumentSearchOpen((open) => {
+                    if (open) setDocumentSearch("");
+                    return !open;
+                  });
+                }}
               >
-                <Search size={17} />
+                {documentSearchOpen ? <X size={17} /> : <Search size={17} />}
               </button>
             </div>
             <div className="documents-list">
@@ -541,9 +606,14 @@ export default function Dashboard() {
                     Upload a PDF to start asking questions about your documents.
                   </p>
                 </div>
+              ) : filteredDocuments.length === 0 ? (
+                <div className="documents-message">
+                  <Search size={22} />
+                  <p>No matching documents on this page.</p>
+                </div>
               ) : (
                 <div className="document-items">
-                  {documents.map((document) => {
+                  {filteredDocuments.map((document) => {
                     const status = getStatusDetails(document.status);
                     const StatusIcon = status.icon;
 
@@ -658,7 +728,6 @@ export default function Dashboard() {
                 Ready
               </span>
             </div>
-
             <div
               className={`chat-body ${
                 chatMessages.length > 0 ? "chat-body-active" : ""
@@ -710,7 +779,45 @@ export default function Dashboard() {
                           {message.role === "user" ? "You" : "DocQA Assistant"}
                         </span>
 
-                        <div className="message-bubble">{message.content}</div>
+                        <div className="message-bubble">
+                          {message.role === "assistant" ? (
+                            <div className="markdown-content">
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                {message.content}
+                              </ReactMarkdown>
+                            </div>
+                          ) : (
+                            message.content
+                          )}
+                        </div>
+
+                        {message.role === "assistant" && (
+                          <button
+                            type="button"
+                            className="copy-answer-button"
+                            onClick={() => handleCopyAnswer(message)}
+                            aria-label={
+                              copiedMessageId === message.id
+                                ? "Answer copied"
+                                : "Copy answer"
+                            }
+                            title="Copy answer"
+                          >
+                            {copiedMessageId === message.id ? (
+                              <>
+                                <Check size={14} />
+                                <span>Copied!</span>
+                              </>
+                            ) : copyErrorMessageId === message.id ? (
+                              <span>Copy failed</span>
+                            ) : (
+                              <>
+                                <Copy size={14} />
+                                <span>Copy</span>
+                              </>
+                            )}
+                          </button>
+                        )}
 
                         {message.role === "assistant" &&
                           message.found &&
@@ -744,7 +851,6 @@ export default function Dashboard() {
                       </div>
                     </div>
                   ))}
-
                   {asking && (
                     <div className="chat-message assistant">
                       <div className="message-avatar">
@@ -763,6 +869,8 @@ export default function Dashboard() {
                       </div>
                     </div>
                   )}
+
+                  <div ref={chatEndRef} />
                 </div>
               )}
             </div>
