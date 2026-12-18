@@ -20,14 +20,16 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Spring AI {@link ChatModel} adapter for grounded Gemini Q&A with exponential-backoff retries.
+ * Spring AI {@link ChatModel} adapter for grounded Gemini Q&A with
+ * exponential-backoff retries.
  */
 @Component
 public class GeminiChatGateway implements QaLlmGateway {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(GeminiChatGateway.class);
     private static final Pattern CODE_FENCE_PATTERN = Pattern.compile("^```(?:json)?\\s*(.*?)\\s*```$", Pattern.DOTALL);
-    private static final Pattern BRACKET_SOURCE_PATTERN = Pattern.compile("\\[(?:Source\\s*)?(\\d+)]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BRACKET_SOURCE_PATTERN = Pattern.compile("\\[(?:Source\\s*)?(\\d+)]",
+            Pattern.CASE_INSENSITIVE);
 
     private final ChatModel chatModel;
     private final QaProperties qaProperties;
@@ -72,20 +74,49 @@ public class GeminiChatGateway implements QaLlmGateway {
         while (true) {
             try {
                 return chatModel.call(prompt);
-            }
-            catch (RuntimeException exception) {
+            } catch (RuntimeException exception) {
+
+                LOGGER.error(
+                        "event=gemini_chat_call_failed attempt={} exceptionType={}",
+                        attempt + 1,
+                        exception.getClass().getName(),
+                        exception);
+
                 if (!RetrySupport.isRetryable(exception) || attempt >= maxRetries) {
                     throw new LlmUnavailableException(
-                            "Gemini chat request failed after " + (attempt + 1) + " attempt(s).", exception);
+                            "Gemini chat request failed after " + (attempt + 1) + " attempt(s).",
+                            exception);
                 }
 
                 var delay = RetrySupport.computeBackoff(
-                        attempt, qaProperties.getInitialBackoff(), qaProperties.getMaxBackoff());
+                        attempt,
+                        qaProperties.getInitialBackoff(),
+                        qaProperties.getMaxBackoff());
+
                 attempt++;
-                LOGGER.warn("event=llm_retry attempt={} maxRetries={} delayMs={}",
-                        attempt, maxRetries, delay.toMillis());
+
+                LOGGER.warn(
+                        "event=llm_retry attempt={} maxRetries={} delayMs={}",
+                        attempt,
+                        maxRetries,
+                        delay.toMillis());
+
                 sleepBackoff(delay);
             }
+            // catch (RuntimeException exception) {
+            // if (!RetrySupport.isRetryable(exception) || attempt >= maxRetries) {
+            // throw new LlmUnavailableException(
+            // "Gemini chat request failed after " + (attempt + 1) + " attempt(s).",
+            // exception);
+            // }
+
+            // var delay = RetrySupport.computeBackoff(
+            // attempt, qaProperties.getInitialBackoff(), qaProperties.getMaxBackoff());
+            // attempt++;
+            // LOGGER.warn("event=llm_retry attempt={} maxRetries={} delayMs={}",
+            // attempt, maxRetries, delay.toMillis());
+            // sleepBackoff(delay);
+            // }
         }
     }
 
@@ -108,8 +139,7 @@ public class GeminiChatGateway implements QaLlmGateway {
             var answer = payload.answer() == null ? "" : payload.answer().trim();
             var sources = payload.sources() == null ? List.<Integer>of() : payload.sources();
             return new LlmAnswer(payload.found() && !answer.isEmpty(), answer, sources);
-        }
-        catch (JacksonException exception) {
+        } catch (JacksonException exception) {
             LOGGER.warn("event=llm_non_json_response_fallback");
             var matcher = BRACKET_SOURCE_PATTERN.matcher(cleaned);
             var sources = new ArrayList<Integer>();
@@ -139,8 +169,7 @@ public class GeminiChatGateway implements QaLlmGateway {
         }
         try {
             sleeper.sleep(delay);
-        }
-        catch (InterruptedException exception) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new LlmUnavailableException("Interrupted while waiting to retry Gemini chat request.", exception);
         }
