@@ -77,7 +77,7 @@ function getStatusDetails(status) {
   }
 }
 
-const PAGE_SIZE = 2;
+const PAGE_SIZE = 20;
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -105,8 +105,16 @@ export default function Dashboard() {
   const [currentPage, setCurrentPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
+  const [documentSearchOpen, setDocumentSearchOpen] = useState(false);
+  const [documentSearch, setDocumentSearch] = useState("");
 
   const chatEndRef = useRef(null);
+
+  const filteredDocuments = documents.filter((document) =>
+    document.originalName
+      ?.toLowerCase()
+      .includes(documentSearch.trim().toLowerCase()),
+  );
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({
@@ -546,12 +554,31 @@ export default function Dashboard() {
             )}
             <div className="documents-list-heading">
               <h3>All documents</h3>
+              {documentSearchOpen && (
+                <input
+                  className="documents-search-input"
+                  type="search"
+                  value={documentSearch}
+                  onChange={(event) => setDocumentSearch(event.target.value)}
+                  placeholder="Search this page..."
+                  aria-label="Search documents on this page"
+                  autoFocus
+                />
+              )}
               <button
+                type="button"
                 className="icon-button"
-                title="Search documents (coming soon)"
-                disabled
+                title={documentSearchOpen ? "Close search" : "Search documents on this page"}
+                aria-label={documentSearchOpen ? "Close document search" : "Open document search"}
+                aria-pressed={documentSearchOpen}
+                onClick={() => {
+                  setDocumentSearchOpen((open) => {
+                    if (open) setDocumentSearch("");
+                    return !open;
+                  });
+                }}
               >
-                <Search size={17} />
+                {documentSearchOpen ? <X size={17} /> : <Search size={17} />}
               </button>
             </div>
             <div className="documents-list">
@@ -579,9 +606,14 @@ export default function Dashboard() {
                     Upload a PDF to start asking questions about your documents.
                   </p>
                 </div>
+              ) : filteredDocuments.length === 0 ? (
+                <div className="documents-message">
+                  <Search size={22} />
+                  <p>No matching documents on this page.</p>
+                </div>
               ) : (
                 <div className="document-items">
-                  {documents.map((document) => {
+                  {filteredDocuments.map((document) => {
                     const status = getStatusDetails(document.status);
                     const StatusIcon = status.icon;
 

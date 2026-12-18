@@ -1382,3 +1382,28 @@
 .message-bubble .markdown-content li > ol {
   margin-block: 3px;
 }
+
+
+/* Document list search */
+.documents-search-input {
+  width: min(145px, 48%);
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid #e2e5ec;
+  border-radius: 8px;
+  outline: none;
+  color: #344054;
+  background: #ffffff;
+  font: inherit;
+  font-size: 11px;
+}
+
+.documents-search-input:focus {
+  border-color: #aaa2f5;
+  box-shadow: 0 0 0 2px #5546e81a;
+}
+
+.documents-search-input::placeholder {
+  color: #a4adbb;
+}
