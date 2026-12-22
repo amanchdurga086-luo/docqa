@@ -71,7 +71,7 @@ DocQA addresses this by allowing a user to:
 
 ### Unified workspace — document management and AI assistant
 
-![DocQA dashboard with uploaded documents, an AI answer, and source citation](docs/images/dashboard.png.webp)
+![DocQA dashboard with uploaded documents, an AI answer, and source citation](docs/images/demo.gif)
 
 ## How it works
 
